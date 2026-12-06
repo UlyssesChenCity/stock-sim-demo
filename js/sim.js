@@ -1,4 +1,4 @@
-/* =========================================================================
+﻿/* =========================================================================
  *  StockSim — 模拟内核（纯逻辑，无 DOM 依赖，可在 Node 中 headless 运行）
  *  - 价格完全由订单簿撮合产生，没有任何随机价格项
  *  - 复式记账，全系统现金 M 守恒；M 按年化 4.5% 注入居民储蓄池
@@ -478,8 +478,12 @@ function dateStr(d) {
     if (fair <= 0) return;
     var px = s.price || fair;
 
-    // 参考价向公允价值缓慢收敛：每天最多走 3.5%
-    var ref = px + (fair - px) * 0.06;
+    // 参考价向公允价值缓慢收敛：每天最多走 3.5%。
+    // v132：价格偏离内在价值超过 12% 时，回拉力加倍——否则动量盘会
+    // 把"没有利好的普涨"一路推高（实测 150 天 pf 从 1.02 漂到 1.22）。
+    var devR = fair > 0 ? px / fair : 1;
+    var kRev = (devR > 1.12 || devR < 0.88) ? 0.16 : 0.06;
+    var ref = px + (fair - px) * kRev;
     var step = px * 0.035;
     if (ref - px > step) ref = px + step;
     if (px - ref > step) ref = px - step;
@@ -744,7 +748,10 @@ function dateStr(d) {
   NPC.prototype.belief = function (stock) {
     var b = this.beliefs[stock.id];
     if (b === undefined) {
-      b = stock.fairValue() * Math.exp(randn(this.world.rng) * this.arch.noise);
+      // v132：对数正态要减掉方差项，否则 E[belief] = fv*exp(σ²/2) > fv，
+      // 全体 NPC 会系统性地多付 5%~20%，股价于是在没有任何利好时也一路往上爬。
+      var sg = this.arch.noise || 0;
+      b = stock.fairValue() * Math.exp(randn(this.world.rng) * sg - 0.5 * sg * sg);
       this.beliefs[stock.id] = b;
     }
     return b;
@@ -851,7 +858,8 @@ function dateStr(d) {
       x = this.watch[Math.floor(world.rng() * this.watch.length)];
       if (!x) continue;
       if (world.rng() < 0.35) {
-        this.beliefs[x.id] = x.fairValue() * Math.exp(randn(world.rng) * this.arch.noise);
+        var sg2 = this.arch.noise || 0;
+        this.beliefs[x.id] = x.fairValue() * Math.exp(randn(world.rng) * sg2 - 0.5 * sg2 * sg2);
       }
     }
     this.rebalance(world);
@@ -1274,7 +1282,7 @@ function dateStr(d) {
       arr.sort(function (a, b) { return a - b; });
       var med = arr[Math.floor(arr.length / 2)];
       if (!(med > 0)) return;
-      var kE = med / 1.10;
+      var kE = med / 1.02;
       if (!isFinite(kE) || kE <= 0 || Math.abs(kE - 1) < 0.02) return;
       for (i3 = 0; i3 < w.stocks.length; i3++) {
         var s4 = w.stocks[i3], q2;
@@ -1479,6 +1487,10 @@ function dateStr(d) {
     this.targetM = this._totalMoney();
     this.moneySupply = this.targetM;
     this.stats.moneySupply = this.targetM;
+    // v132：_initIndustry / _ensureBank 还会给银行注资、可能新建银行股票，
+    // 货币总量在这之后才是最终值。基准必须取在这里，否则
+    // (M/moneyBase) 一开局就 >1，估值倍数白送上涨。
+    this.moneyBase = this.targetM;
   };
 
   // v128：筹码零散化 —— 大股东 ≤70%、任何单一非控股股东 ≤10%、
