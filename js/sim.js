@@ -1973,6 +1973,7 @@ World.prototype._mint = function (amt, why) {
   amt = Math.round(amt || 0);
   if (!amt) return 0;
   this.moneySupply += amt;
+  this._mintedToday = (this._mintedToday || 0) + amt;
   if (this.stats) this.stats.moneySupply = this.moneySupply;
   this.cum = this.cum || {};
   this.cum['mint_' + (why || 'x')] = (this.cum['mint_' + (why || 'x')] || 0) + amt;
@@ -1988,6 +1989,78 @@ World.prototype._burn = function (amt, why) {
   return amt;
 };
 
+  // v133：股市之外的「衣食住行」——富人把超额净值的一部分取出来消费掉，
+  //       钱真的离开股市（_burn），不是转到别的账户。
+  // 闸门：非熊市时当日销毁总额 ≤ 当日增发额（保证货币总量仍然螺旋上升）；
+  //       熊市放开到 3 倍增发 + 货币存量的 0.05%，让下跌更有戏剧性。
+  // 分档费率：越富边际消费率越低，否则顶层会被抽血到门槛线上。
+  World.prototype._consume = function () {
+    // 熊市 = 连续 8 个交易日下跌，而不是「今天比昨天低」（否则一半的日子都算熊市）
+    var idxNow = this.stats.index || 0;
+    if (this._lastConsumeIdx !== undefined && idxNow < this._lastConsumeIdx) this._downStreak = (this._downStreak || 0) + 1;
+    else this._downStreak = 0;
+    this._lastConsumeIdx = idxNow;
+    var bear = (this._downStreak || 0) >= 8;
+    // 非熊市：只花掉「当日政策增发」的一半（约 0.0088% 存量），
+    // 剩下的仍然注入市场，所以货币总量还是往上走的；熊市才放开成净收缩。
+    var daily = Math.round(this.targetM * 0.000088);
+    var budget = Math.max(0, Math.min(Math.round(this._mintedToday || 0), daily));
+    if (bear) budget = Math.round(budget * 3 + this.moneySupply * 0.0005);
+    if (this.consumeOff || budget <= 0) return 0;
+    var FLOOR = 1000000;              // $10K（分）
+    var spent = 0, i, n, eq, rate, need, got, fromCash;
+    for (i = 0; i < this.npcs.length && spent < budget; i++) {
+      n = this.npcs[i];
+      if (!n || n.dead) continue;
+      eq = n.equity();
+      if (eq <= FLOOR) continue;
+      // 分档：1M~10M 0.6%/日、10M~1B 0.2%、1B 以上 0.1%
+      // 普惠消费：小账户也会花钱，只是比例更低；越富边际消费率越低
+      rate = eq < 100000000 ? 0.004 : (eq < 1000000000 ? 0.004 : (eq < 100000000000 ? 0.002 : 0.001));
+      need = Math.round((eq - FLOOR) * rate * (this.consumeScale || 1));
+      if (need < 100) continue;
+      if (spent + need > budget) need = budget - spent;
+      if (need <= 0) break;
+      got = 0;
+      fromCash = Math.min(need, Math.max(0, Math.floor(n.cash)));
+      if (fromCash > 0) { n.cash -= fromCash; got += fromCash; need -= fromCash; }
+      // 现金不够：只在熊市里才被迫变现（牛市里「钱不够花就先不花」，
+      // 否则强制卖股会在牛市里也能压价，反而变成人为打压）。
+      if (need > 0 && bear) {
+        var best = null, bv = -1;
+        n.positions.forEach(function (p) {
+          if (!p || p.qty <= 0) return;
+          var st0 = this.world.byId.get(p.id);
+          if (!st0 || st0.removed) return;
+          var v = p.qty * st0.price;
+          if (v > bv) { bv = v; best = p; }
+        }, n);
+        if (best && best.qty >= 100) {
+          var st = this.byId.get(best.id);
+          if (st && st.price > 0 && !(st.limitDown && st.price <= st.limitDown())) {
+            var maxQ = Math.min(Math.floor(best.qty * 0.02 / 100) * 100,
+                                Math.floor(st.shares * 0.001 / 100) * 100);
+            var qty = Math.min(maxQ, Math.max(100, Math.floor(need / st.price / 100) * 100));
+            if (qty >= 100) {
+              var px = Math.max(1, Math.round(st.price * 0.985));
+              var fill = this._execute(st, { agent: n, side: 'sell' }, { agent: st.mm, side: 'buy' }, px, qty);
+              if (fill > 0) { got += Math.round(fill * px); need -= Math.round(fill * px); }
+            }
+          }
+        }
+      }
+      if (got > 0) {
+        this._burn(got, 'consume');
+        this.targetM = Math.max(0, this.targetM - got);   // 销毁的不再补发
+        this._logFlow('npc:' + ((n.id !== undefined) ? n.id : i), 'burn', got, 'consume');
+        spent += got;
+      }
+    }
+    this._consumedToday = spent;
+    this.stats.consume = spent;
+    this.stats.consumedTotal = (this.stats.consumedTotal || 0) + spent;
+    return spent;
+  };
 World.prototype._logFlow = function (from, to, amt, why) {
   amt = Math.round(amt || 0);
   if (!amt) return;
@@ -1997,6 +2070,9 @@ World.prototype._logFlow = function (from, to, amt, why) {
 };
 
 World.prototype._openDay = function () {
+  // v133：当日增发额从 0 起算，供「消费销毁不超过增发」的闸门使用
+  this._mintedToday = 0;
+  this._consumedToday = 0;
   if (this.day > 0 && this.day % 250 === 0 && this._fiscalDay !== this.day) {
     this._fiscalDay = this.day;
     try { this._govAnnualReport(); } catch (e) { if (typeof window !== 'undefined') window.__fiscalErr = e && e.message; }
@@ -2079,10 +2155,15 @@ World.prototype._openDay = function () {
       }
     })(this);
     var M = this._totalMoney();
+    // v133：股市之外的消费——排在货币投放之后，当日增发额已知，
+    // 才能保证「非熊市时销毁 ≤ 增发」。
+    try { this._consume(); } catch (e) { if (typeof window !== 'undefined') window.__consumeErr = e && e.message; }
+
     if (this.targetM > M) {
       var add = Math.round(this.targetM - M);
       this._mint(add, 'growth');
       // 年度增发：按“人口权重”均分给散户（机构不参与），符合用户设定（v114）
+
       var RETAIL = { noise: 1, value: 1, growth: 1, momentum: 1, contrarian: 1, day: 1, dca: 1, panic: 1 };
       var ret = [], totW = 0;
       for (i0 = 0; i0 < this.npcs.length; i0++) {
@@ -2860,18 +2941,34 @@ World.prototype._paySalaries = function () {
     var scale = pool >= total ? 1 : Math.max(0, pool / total);
     if (scale <= 0) return;
     var paid = 0;
+    // v133：工资到手不会全部进股市——六成用于衣食住行（回流蓄金池），
+    // 只有四成变成可投资现金。否则每发一次工资就凭空多一份买盘。
+    var WAGE_SAVE = 0.4, spentWage = 0;
     for (i = 0; i < this.npcs.length; i++) {
       if (!want[i]) continue;
       var give = Math.round(want[i] * scale);
       if (give <= 0) continue;
-      this.npcs[i].cash += give;
+      var keep = Math.round(give * WAGE_SAVE);
+      this.npcs[i].cash += keep;
+      spentWage += give - keep;
       paid += give;
     }
     if (pAmt > 0) {
       var pGive = Math.round(pAmt * scale);
-      if (pGive > 0) { this.player.cash += pGive; paid += pGive; }
+      if (pGive > 0) {
+        var pKeep = Math.round(pGive * WAGE_SAVE);
+        this.player.cash += pKeep;
+        spentWage += pGive - pKeep;
+        paid += pGive;
+      }
     }
     this.pools.household -= paid;
+    if (spentWage > 0) {
+      this.pools.household += spentWage;
+      this.flows.consume = (this.flows.consume || 0) + spentWage;
+      this.stats.wageConsumed = (this.stats.wageConsumed || 0) + spentWage;
+      this._logFlow('npc*', 'pool', spentWage, 'consume');
+    }
     this.flows.salary += paid;
     this._logFlow('pool', 'npc*', paid, 'salary');
     this._news(
@@ -2882,6 +2979,8 @@ World.prototype._paySalaries = function () {
   };
 
   World.prototype._closeDay = function () {
+    // v133：股市之外的消费（衣食住行）。放在收盘，当日增发额已全部确定。
+    try { this._consume(); } catch (e) { if (typeof window !== 'undefined') window.__consumeErr = e && e.message; }
     // 收盘点位留档：走势图与头部的"今日涨跌"要相对前一日收盘，而不是窗口起点
     this.stats.indexClose = this.stats.index || 0;
     try { this._etfSettle(); } catch (e) { this.__etfErr = (e && e.message) || String(e); }
