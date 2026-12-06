@@ -1,8 +1,19 @@
-# 股海 · 模拟盘（StockSea Demo）
+﻿# 股海 · 模拟盘（StockSea Demo）
 
 一个跑在浏览器里的**多主体股市模拟**：3000 个性格、本金、杠杆都不同的 NPC 投资者，在 65 家上市公司上互相撮合；玩家以 500 万本金入场，和它们抢同一本订单簿。
 
 没有后端，没有随机价格——**每一分钱的涨跌都来自某个人真的下了单**。
+
+> ### ⚠️ 免责声明（先说在前面）
+>
+> 这是一个**单机模拟游戏**，不是行情软件、不是投资顾问，也不构成任何投资建议。
+>
+> - 游戏里的公司、代码、财报、新闻、指数、榜单**全部是算法虚构的**，与真实证券和公司无关。
+> - 游戏表现**不能**用来预测或推断真实市场，据此做真实投资决策，盈亏自负。
+> - AI 投资者是规则驱动的有限理性个体，模型做了大量简化，"稳定套利""必胜策略"多半只是模拟漏洞。
+> - 完全本地运行，不联网、不收集数据；存档只在你的浏览器里，清缓存即丢失。
+>
+> 完整条款见 [`DISCLAIMER.md`](DISCLAIMER.md)。**一句话：这是个玩具，别拿它当真，更别拿它炒股。**
 
 ## 怎么打开
 
@@ -3097,19 +3108,21 @@ procure 7 / salary 6 / drain 1，fine·credit·interest·bailout 未触发属正
 
 ### 版权说明（重要）
 
-- **音效**：23 个 wav 取自本机 `C:\Windows\Media`，是 Windows 系统自带的界面音。
-  微软的许可只覆盖「随 Windows 使用」，**不允许随游戏再分发**。
-  所以这里只放在本机自用；要发布的话，把这 23 个文件换掉即可（文件名和语义对应关系不变）。
+- **音效**：23 个 wav 由 `tools/gen_sfx.js` **程序合成**（22050Hz / 16bit / 单声道，
+  正弦/三角/方波 + 噪声 + 指数包络），文件名与语义一一对应，可自由分发。
+  v131 及更早版本曾用 Windows 系统音效，**v132 起已全部替换**，发行包里不含任何系统素材。
+  想换音色改 `tools/gen_sfx.js` 里的 `RECIPES` 后重跑 `node tools/gen_sfx.js` 即可。
 - **背景音乐**：14 首全部由 `tools/gen_music.js` **程序合成**（22050Hz / 16bit / 单声道 / 纯
   代码生成的正弦+三角波+包络+低通），没有任何采样素材，**零版权风险**，可自由分发。
   想换曲子改 `tools/gen_music.js` 里的 `TRACKS` 配置后重跑 `node tools/gen_music.js` 即可。
+- 完整授权与免责条款见 [`DISCLAIMER.md`](DISCLAIMER.md)。
 
 ### 目录
 
 ```
 music/
   bgm/   01_title.wav … 14_crisis.wav   （14 首，13.97 MB）
-  sfx/   click.wav … ring.wav           （23 个，3.76 MB）
+  sfx/   click.wav … ring.wav           （23 个，0.48 MB，全部程序合成）
 ```
 
 ### 背景音乐与场景对应
@@ -3136,28 +3149,29 @@ music/
 
 ### 音效与 UI 对应
 
-| 音效 | 来源（Windows\Media） | 用在哪 |
+| 音效 | 音色（由 `tools/gen_sfx.js` 合成） | 用在哪 |
 |---|---|---|
-| `click` | Windows Navigation Start | 所有按钮、卡片、买入/卖出 |
-| `tab` | Menu Command | 左侧板块、Tab 切换、视图切换 |
-| `toggle` | Windows Ding | 分段按钮（开/关、周期、倍速） |
-| `open` | Feed Discovered | 打开面板、展开抽屉 |
-| `close` | Minimize | 关闭面板 |
-| `buy` | Windows Chord | 买入成功（成交） |
-| `sell` | Recycle | 卖出成交 |
-| `fill` | Windows Notify | 委托全部成交 |
-| `error` | Critical Stop | 资金不足、无持仓、委托失败 |
-| `warn` | Windows Exclamation | 风险提示、追保、强平预警 |
-| `news` | Notify System Generic | 重大新闻弹窗 |
-| `tada` | Windows Tada | 成就、里程碑、上市成功 |
-| `bankrupt` | Hardware Fail | 破产、爆仓 |
-| `cash` | Print complete | 分红到账、工资入账、利息 |
-| `dayopen` / `dayclose` | Startup / Shutdown | 开盘铃、收盘铃 |
-| `alert` | Windows Error | 违规、监管处罚 |
-| `popup` | Windows Balloon | 普通 toast |
-| `message` | Message Nudge | 论坛新回复 |
-| `unlock` | Windows Unlock | 解锁新领域/新模块 |
-| `ring` | Windows Ringin | 电话/事件提醒 |
+| `click` | 噪声脉冲 + 1800→900Hz 正弦，快速衰减 | 所有按钮、卡片、买入/卖出 |
+| `tab` | 760→620Hz 正弦 + 轻噪声 | 左侧板块、Tab 切换、视图切换 |
+| `toggle` | 1150Hz 正弦短音 | 分段按钮（开/关、周期、倍速） |
+| `open` | 520→760Hz、780→1040Hz 两音上行 | 打开面板、展开抽屉 |
+| `close` | 820→560Hz、560→380Hz 两音下行 | 关闭面板 |
+| `buy` | C-E-G 大三和弦琶音（三角波） | 买入成功（成交） |
+| `sell` | G-E-C 下行琶音（三角波） | 卖出成交 |
+| `fill` | 880Hz + 1175Hz 双音 | 委托全部成交 |
+| `error` | 190→140Hz 方波 + 低通噪声 | 资金不足、无持仓、委托失败 |
+| `warn` | 720Hz 方波两短声 | 风险提示、追保、强平预警 |
+| `news` | 880 / 1320 / 1760Hz 铃音叠加 | 重大新闻弹窗 |
+| `tada` | C-E-G-C 四音号角 + 噪声尾 | 成就、里程碑、上市成功 |
+| `bankrupt` | 420→80Hz 锯齿下坠 + 低通噪声 | 破产、爆仓 |
+| `cash` | 1568 / 2349 / 1046Hz 金属叮 | 分红到账、工资入账、利息 |
+| `dayopen` / `dayclose` | 330→880Hz / 880→300Hz 上行·下行扫频 | 开盘铃、收盘铃 |
+| `alert` | 880-880-660Hz 三连警报 | 违规、监管处罚 |
+| `popup` | 1000→1320Hz 上挑 | 普通 toast |
+| `message` | 900Hz + 1120Hz 两声轻铃 | 论坛新回复 |
+| `unlock` | 600→1600→2400Hz 上行闪光 | 解锁新领域/新模块 |
+| `logon` / `logoff` | C-E-G / G-E-C 平稳和弦 | 读档、退出 |
+| `ring` | 1200+1800Hz 钟声 + 11Hz 颤音 | 电话/事件提醒 |
 
 ### 实现要点
 
