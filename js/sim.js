@@ -1256,6 +1256,38 @@ function dateStr(d) {
       }
     }
 
+    // v132 修正：开盘价与「公允价值」严重脱节（price/fv ≈ 0.25，即全体便宜 75%），
+    // NPC 一看便宜就无脑买，45 天能把指数推到 2.4 万。这里把每股收益按同一比例
+    // 折算回价格水平，让开盘时 price/fv ≈ 0.85（轻微低估，给一点上涨空间，
+    // 但不至于整轮行情都是"均值回归"）。
+    (function alignEps(w) {
+      var arr = [], i3;
+      for (i3 = 0; i3 < w.stocks.length; i3++) {
+        var s3 = w.stocks[i3];
+        // 注意：这里不能用 fairValue()——此刻 eventMul / sentiment 可能还没初始化，
+        // 算出来是 NaN，整段会被静默跳过（我就是这么踩的）。
+        var fv3 = Math.round(s3.epsTTM * s3.sectorDef.pe * (w.valuation || 1) *
+          (s3.eventMul || 1) * (1 + (s3.sentiment || 0) * 0.25));
+        if (fv3 > 0 && s3.price > 0) arr.push(s3.price / fv3);
+      }
+      if (!arr.length) return;
+      arr.sort(function (a, b) { return a - b; });
+      var med = arr[Math.floor(arr.length / 2)];
+      if (!(med > 0)) return;
+      var kE = med / 1.10;
+      if (!isFinite(kE) || kE <= 0 || Math.abs(kE - 1) < 0.02) return;
+      for (i3 = 0; i3 < w.stocks.length; i3++) {
+        var s4 = w.stocks[i3], q2;
+        s4.epsTTM *= kE;
+        s4.bookValue *= kE;
+        if (s4.epsBase) s4.epsBase *= kE;
+        for (q2 = 0; q2 < s4.epsQ.length; q2++) s4.epsQ[q2] *= kE;
+        s4._fvTick = -1; s4._fvVal = 0;
+      }
+      if (w.epsBase) w.epsBase *= kE;
+      w.__epsAlign = kE;
+    })(this);
+
     // 保证科创板不落空：市场总市值锚定后，若没有任何一只股票市值达到 10 亿元，
     // 就把最大的那只抬成「国家级龙头」（约 12 亿），多出来的市值从其余股票等比扣掉，
     // 总市值不变、指数不跳。否则按绝对门槛分板，小市场里科创板永远是 0 家。
@@ -1417,6 +1449,17 @@ function dateStr(d) {
     this.indexHistory = [3000];
     this.stats.index = 3000;
     this.stats.indexPrev = 3000;
+    // v132：估值倍数与货币增速的基准必须在「钱全部落地之后」再取一次。
+    // 之前 moneyBase 是在分配前记的（$16.2B），而实际 M0 是 $23.5B，
+    // 一开局 ratio 就 1.45 → 估值倍数直接顶到 1.26，等于白送 26% 的普涨。
+    this.moneySupply = this._totalMoney();
+    this.targetM = this.moneySupply;
+    this.stats.moneySupply = this.moneySupply;
+    this.moneyBase = this.moneySupply;
+    this._aggEpsCache = 0;
+    this.epsBase = this._aggEps() || this.epsBase;
+    this.valuation = 1;
+    this.stats.valuation = 1;
     // 预热期算出来的板块点位是用旧基点算的，留着会让走势图出现断崖
     for (var sk in this.sectorIdx) {
       if (!Object.prototype.hasOwnProperty.call(this.sectorIdx, sk)) continue;
@@ -1593,7 +1636,12 @@ function dateStr(d) {
     var M = this._totalMoney();
     var E = this._aggEps();
     if (!this.moneyBase || !this.epsBase || E <= 0) return;
-    var ratio = (M / this.moneyBase) / (E / this.epsBase);
+    // v132 修正：原来用「M / 初始M」当分子，而 M 是长期只增不减的（每年 +4.5%，
+    // 还有补血），于是估值倍数会一路被抬到上限 1.7，等于给全市场装了个永久顺风。
+    // 改成跟「按 4.5% 复利应该有的货币量」比：货币按政策增长时估值中性，只有超发/短缺才影响倍数。
+    var yrs = (this.day || 0) / 250;
+    var expectedM = this.moneyBase * Math.pow(1.045, yrs);
+    var ratio = (M / expectedM) / (E / this.epsBase);
     var target = clamp(Math.pow(ratio, 0.9), 0.70, 1.70);
     // 市场风格：牛市长期给更高估值，熊市更低
     if (this.mood === 'bull') target *= 1.14;
@@ -2003,15 +2051,19 @@ World.prototype._openDay = function () {
     this.targetM = Math.round(this.targetM * (this.dailyGrowth || DAILY_GROWTH));
     // v131：M 跟着市值走 —— 股价涨了就把「钱」补上来（不然 M/市值 被稀释，
     // 市场变成钱荒，冷门股整日零成交）；跌了只做温和回收，避免把散户的血抽干。
+    // v132 修正：原来的写法是「wantM = cap*2，立刻补齐」，等于给市场装了一台印钞机：
+    //   印钱 → 有人拿钱买股票 → 价格涨 → 市值涨 → 印更多钱 → ……
+    //   实测 45 个交易日就把指数从 3000 推到 24541、M 从 23.5B 打到 194.7B。
+    //   现在改成「只用每天 0.1% 的步长腾挪」：补血慢、抽水也慢，钱不会自己生钱。
     (function (W) {
       var capNow = 0, k;
       for (k = 0; k < W.stocks.length; k++) capNow += W.stocks[k].price * W.stocks[k].shares;
       var ratio = W.m0Ratio || 2.0;
       var wantM = Math.round(capNow * ratio);
-      if (wantM > W.targetM) {
-        W.targetM = wantM;                       // 涨价补钱：立刻跟上
-      } else if (wantM < W.targetM * 0.7) {
-        W.targetM = Math.round(W.targetM * 0.999);   // 跌价：每天最多回收 0.1%
+      // 只有真的「钱荒」（货币不足市值的 1.1 倍）才补，而且每天最多 0.05%；
+      // 钱够用时什么都不做——不能让股价上涨变成印钞的理由。
+      if (wantM > W.targetM && (W.moneySupply || 0) < capNow * 1.1) {
+        W.targetM = Math.min(wantM, Math.round(W.targetM * 1.0005));
       }
     })(this);
     var M = this._totalMoney();
