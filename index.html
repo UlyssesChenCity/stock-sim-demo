@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>股海 · StockSea</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">股</span>
+      <div class="brand-text">
+        <strong id="brandName">股海</strong>
+        <span id="brandSub">模拟盘</span>
+      </div>
+    </div>
+
+    <div class="clock">
+      <span class="clock-time" id="clockTime">09:30</span>
+      <span class="clock-date" id="clockDate">2026-01-05</span>
+      <span class="clock-day" id="clockDay"></span>
+    </div>
+
+    <div class="transport">
+      <button id="btnPlay" class="btn btn-play" title="Space">▶</button>
+      <button id="btnStep" class="btn">⏭</button>
+      <div class="speed">
+        <span data-i18n="speed">速度</span>
+        <button class="spd" data-speed="0.5">0.5</button>
+        <button class="spd active" data-speed="1">1</button>
+        <button class="spd" data-speed="1.5">1.5</button>
+        <button class="spd" data-speed="2">2</button>
+        <button class="spd" data-speed="2.5">2.5</button>
+        <button class="spd" data-speed="3">3</button>
+        <button class="spd" data-speed="3.5">3.5</button>
+        <button class="spd" data-speed="4">4</button>
+        <button class="spd" data-speed="4.5">4.5</button>
+        <button class="spd" data-speed="5">5</button>
+        <span class="speed-unit">×</span>
+      </div>
+    </div>
+
+    <div class="index-badge">
+      <span class="idx-label" data-i18n="index">大盘指数</span>
+      <span class="idx-value" id="idxValue">3000.00</span>
+      <span class="idx-chg" id="idxChg">+0.00%</span>
+    </div>
+
+    <div class="m-badge">
+      <span class="idx-label" data-i18n="moneySupply">市场资金总量 M</span>
+      <span class="m-value" id="mValue">—</span>
+    </div>
+
+    <div class="top-actions">
+      <button class="btn btn-ghost" id="btnEvents" data-i18n="eventsBtn">重要事件</button>
+        <button class="btn btn-ghost" id="btnFund" data-i18n="fundBtn">基金</button>
+      <button class="btn btn-ghost" id="btnBank" data-i18n="bankBtn">银行</button>
+      <button class="btn btn-ghost" id="btnGlossary" data-i18n="glossaryBtn">名词手册</button>
+      <button class="btn btn-ghost" id="btnCo" data-i18n="coBtn">我的公司</button>
+      <button class="btn btn-ghost" id="btnSave" data-i18n="saveBtn">存档</button>
+      <button class="btn btn-ghost" id="btnMenu" title="菜单">☰</button>
+    </div>
+
+    <div class="lang">
+      <button class="lang-btn active" data-lang="zh">中文</button>
+      <button class="lang-btn" data-lang="en">EN</button>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <!-- 左：板块指数 + 行情列表 -->
+    <aside class="col col-left">
+      <div class="sector-panel">
+        <div class="panel-head tight">
+          <h2 data-i18n="sectors">板块</h2>
+          <button class="mini-x hidden" id="btnSectorClear" title="清除">×</button>
+        </div>
+        <div class="sector-grid" id="sectorGrid"></div>
+      </div>
+
+      <div class="panel-head">
+        <h2 data-i18n="watchlist">行情</h2>
+      </div>
+      <div class="board-filter" id="boardFilter">
+        <button class="bf active" data-b="all" data-i18n="boardAll">全部</button>
+        <button class="bf" data-b="main" data-i18n="boardMain">主板</button>
+        <button class="bf" data-b="chinext" data-i18n="boardChinext">创业板</button>
+        <button class="bf" data-b="star" data-i18n="boardStar">科创板</button>
+      </div>
+      <div class="tabs small" id="listTabs">
+        <button class="tab active" data-tab="all" data-i18n="all">全部</button>
+        <button class="tab" data-tab="profit" data-i18n="profitRank">利润</button>
+        <button class="tab" data-tab="mcap" data-i18n="mcapRank">市值</button>
+        <button class="tab" data-tab="gainers" data-i18n="gainers">涨幅</button>
+        <button class="tab" data-tab="losers" data-i18n="decliners">跌幅</button>
+        <button class="tab" data-tab="mine" data-i18n="holdingsTab">持仓</button>
+        <button class="tab" data-tab="watch" data-i18n="watchTab">自选</button>
+      </div>
+      <div class="search-wrap">
+        <input id="search" type="text" placeholder="搜索代码 / 名称" data-i18n-ph="search">
+      </div>
+      <div class="list-head">
+        <span class="c-code" data-i18n="code">代码</span>
+        <span class="c-name" data-i18n="name">名称</span>
+        <span class="c-price" data-i18n="price">最新</span>
+        <span class="c-chg" data-i18n="chg">涨跌幅</span>
+      </div>
+      <div class="list-body" id="stockList"></div>
+    </aside>
+
+    <!-- 中：个股 -->
+    <section class="col col-mid">
+      <div class="stock-head">
+        <div class="sh-left">
+          <h1 id="stName">—</h1>
+          <span class="code-tag" id="stCode">—</span>
+          <span class="board-tag" id="stBoard"></span>
+          <span class="sector-tag" id="stSector"></span>
+          <button class="star-btn" id="btnWatch" title="自选">☆</button>
+        </div>
+        <div class="sh-price">
+          <span class="big-price" id="stPrice">—</span>
+          <span class="big-chg" id="stChg">—</span>
+        </div>
+        <div class="sh-stats" id="stStats"></div>
+      </div>
+
+      <div class="chart-row">
+        <div class="chart-box">
+          <div class="chart-modes" id="chartModes">
+            <button class="cm active" data-m="min">分时</button>
+            <button class="cm" data-m="day">日K</button>
+            <button class="cm" data-m="week">周K</button>
+            <button class="cm" data-m="month">月K</button>
+          </div>
+          <div class="range-modes" id="rangeModes">
+            <button class="rg" data-r="30">1月</button>
+            <button class="rg active" data-r="90">3月</button>
+            <button class="rg" data-r="120">半年</button>
+            <button class="rg" data-r="250">1年</button>
+            <button class="rg" data-r="0" data-i18n="rangeAll">全部</button>
+          </div>
+          <canvas id="chart"></canvas>
+          <div class="chart-hint" id="chartHint"></div>
+          <div class="chart-legend" id="chartLegend"></div>
+        </div>
+        <div class="book-box">
+          <div class="book-head" data-i18n="orderBook">盘口</div>
+          <div class="book-asks" id="bookAsks"></div>
+          <div class="book-mid" id="bookMid">—</div>
+          <div class="book-bids" id="bookBids"></div>
+          <div class="book-tape-head"><span data-i18n="trades">成交明细</span></div>
+          <div class="book-tape" id="bookTape"></div>
+        </div>
+      </div>
+
+      <div class="tabs main-tabs" id="detailTabs">
+        <button class="tab active" data-tab="financials" data-i18n="financials">财务</button>
+        <button class="tab" data-tab="annual" data-i18n="tabAnnual">年报</button>
+        <button class="tab" data-tab="holders" data-i18n="holdersTab">股东</button>
+        <button class="tab" data-tab="chain" data-i18n="chain">产业链</button>
+        <button class="tab" data-tab="tape" data-i18n="trades">成交明细</button>
+        <button class="tab" data-tab="news" data-i18n="news">新闻</button>
+        <button class="tab tab-toggle" id="btnDetailToggle" title="收起/展开">▾</button>
+      </div>
+      <div class="detail-body" id="detailBody"></div>
+
+      <div class="ticket">
+        <div class="tk-row tk-row-1">
+          <div class="ticket-side">
+            <button class="side-btn buy active" data-side="buy" data-i18n="buy">买入</button>
+            <button class="side-btn sell" data-side="sell" data-i18n="sell">卖出</button>
+          </div>
+          <label class="field tk-f tk-f-price"><span data-i18n="priceLabel">委托价</span>
+            <input id="inpPrice" type="number" step="0.01" min="0.01"></label>
+          <div class="tk-chips">
+            <button class="btn btn-mini" id="btnOppPrice" data-i18n="oppPrice">对手价</button>
+            <button class="btn btn-mini btn-up" id="btnLimitUp">涨停</button>
+            <button class="btn btn-mini btn-down" id="btnLimitDown">跌停</button>
+          </div>
+          <label class="field tk-f tk-f-qty"><span data-i18n="qtyLabel">数量</span>
+            <input id="inpQty" type="number" step="100" min="100" value="100"></label>
+          <div class="tk-quick">
+            <button class="qbtn" data-q="0.25" data-i18n="oneFourth">1/4</button>
+            <button class="qbtn" data-q="0.3333" data-i18n="oneThird">1/3</button>
+            <button class="qbtn" data-q="0.5" data-i18n="half">半仓</button>
+            <button class="qbtn" data-q="1" data-i18n="allIn">全仓</button>
+          </div>
+          <select class="tk-qsel" id="selQty" title="仓位">
+            <option value="">仓位</option>
+            <option value="0.25">1/4</option>
+            <option value="0.3333">1/3</option>
+            <option value="0.5">半仓</option>
+            <option value="1">全仓</option>
+          </select>
+        </div>
+        <div class="tk-row tk-row-2">
+          <div class="ticket-info" id="ticketInfo"></div>
+          <div class="tk-actions">
+            <button class="btn btn-mini tk-basket" id="btnAddBasket" data-i18n="addBasket">加入篮子</button>
+            <button class="btn btn-mini hidden" id="btnUseFund" data-i18n="useFund">用基金下单</button>
+            <div class="lev-inline" id="levBox" title="杠杆倍数：1.00 = 不借钱">
+              <span class="lev-x">×</span>
+              <input id="inpLev" type="number" step="0.01" min="1" max="50" value="1.00">
+              <button class="lev-caret" id="btnLevMore" title="常用倍数">▾</button>
+              <div class="lev-pop hidden" id="levPop">
+                <button class="qbtn" data-lev="1">1×</button>
+                <button class="qbtn" data-lev="2">2×</button>
+                <button class="qbtn" data-lev="3">3×</button>
+                <button class="qbtn" data-lev="5">5×</button>
+                <button class="qbtn" data-lev="10">10×</button>
+                <button class="qbtn" data-lev="50">50×</button>
+              </div>
+            </div>
+            <button class="btn btn-ghost hidden" id="btnRepay">还款</button>
+            <span class="lev-info hidden" id="levInfo"></span>
+            <button class="btn btn-lev hidden" id="btnLevBuy">杠杆买入</button>
+            <button id="btnSubmit" class="btn btn-submit buy">买入</button>
+          </div>
+        </div>
+      </div>
+
+    <div class="basket hidden" id="basketBar">
+        <div class="basket-head">
+          <span data-i18n="basket">批量委托</span>
+          <span class="hint" id="basketCount"></span>
+        </div>
+        <div class="basket-list" id="basketList"></div>
+        <div class="basket-actions">
+          <button class="btn btn-mini" id="btnBasketClear" data-i18n="clearAll">清空</button>
+          <button class="btn btn-mini btn-primary" id="btnBasketSubmit" data-i18n="submitAll">全部提交</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右：账户 + 榜单 + 新闻 -->
+    <aside class="col col-right">
+      <div class="rail-tabs" id="railTabs">
+        <button class="rt active" data-rail="watch" data-i18n="railWatch">盯盘</button>
+        <button class="rt" data-rail="trade" data-i18n="railTrade">交易</button>
+        <span class="rt-sp" id="railHint"></span>
+      </div>
+      <div class="rail-trade" id="rightTrade"></div>
+      <div class="card account">
+        <div class="card-head">
+          <h2 data-i18n="account">我的账户</h2>
+          <span class="rank-pill" id="myRank"></span>
+        </div>
+        <div class="equity-line">
+          <span class="equity-label" data-i18n="totalAssets">总资产</span>
+          <span class="equity-value" id="myEquity">—</span>
+        </div>
+        <div class="account-grid">
+          <div><span data-i18n="cash">可用资金</span><b id="myCash">—</b></div>
+          <div><span data-i18n="positionValue">持仓市值</span><b id="myPosVal">—</b></div>
+          <div><span data-i18n="dayPnl">今日盈亏</span><b id="myDayPnl">—</b></div>
+          <div><span data-i18n="totalPnl">累计盈亏</span><b id="myTotalPnl">—</b></div>
+        </div>
+      </div>
+
+      <div class="card positions">
+        <div class="card-head"><h2 data-i18n="myPositions">我的持仓</h2></div>
+        <div id="myPositions"></div>
+      </div>
+
+      <div class="card orders">
+        <div class="card-head">
+          <h2 data-i18n="orders">我的委托</h2>
+          <button class="link-btn" id="btnCancelAll" data-i18n="cancelAll">全部撤单</button>
+        </div>
+        <div id="myOrders"></div>
+      </div>
+
+      <div class="card leaders">
+        <div class="card-head">
+          <h2 data-i18n="rankTitle">榜单</h2>
+          <span class="hint" id="top1Count"></span>
+        </div>
+        <div class="lead-tabs" id="leadTabs">
+          <button class="lt on" data-b="wealth" data-i18n="rankWealth">财富</button>
+          <button class="lt" data-b="profit" data-i18n="rankProfit">盈利</button>
+          <button class="lt" data-b="loss" data-i18n="rankLoss">亏损</button>
+          <button class="lt" data-b="control" data-i18n="rankControl">控股</button>
+        </div>
+        <div class="leaders-body" id="top1List"></div>
+      </div>
+
+      <div class="card news-card">
+        <div class="card-head"><h2 data-i18n="news">新闻</h2><button class="btn btn-mini" id="btnNewsZoom" data-i18n="newsZoom">放大</button></div>
+        <div class="news-body" id="newsList"></div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <span id="statusLeft"></span>
+    <span class="hint" data-i18n="hint">空格键播放/暂停 · 点股票切换 · 数据全部由 NPC 撮合产生</span>
+  </footer>
+</div>
+
+<div class="modal" id="profileModal">
+  <div class="modal-card">
+    <button class="modal-close" id="modalClose">×</button>
+    <div id="profileBody"></div>
+  </div>
+</div>
+
+<!-- 开始界面 -->
+<div class="splash" id="splash">
+  <div class="splash-card">
+    <div class="splash-logo">股</div>
+    <h1 class="splash-title" data-i18n="brand">股海</h1>
+    <p class="splash-sub" data-i18n="splashSub">3000 个性格各异的投资者，65 家上市公司，一本共同的订单簿。</p>
+    <div class="splash-actions">
+      <button class="btn btn-primary btn-lg" id="btnNewGame" data-i18n="newGame">新游戏</button>
+      <button class="btn btn-lg" id="btnOpenSettings" data-i18n="settings">设置</button>
+    </div>
+    <div class="slots" id="splashSlots"></div>
+    <div class="splash-foot" data-i18n="splashFoot">每一分钱的涨跌，都来自某个人真的下了单。</div>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="panel hidden" id="settingsPanel">
+  <div class="panel-card">
+    <div class="panel-head">
+      <h2 data-i18n="settings">设置</h2>
+      <button class="modal-close" data-close="settingsPanel">×</button>
+    </div>
+    <div class="panel-body">
+
+      <div class="set-sep" data-i18n="generalSettings">通用设置</div>
+      <div class="set-row">
+        <label data-i18n="language">语言</label>
+        <div class="seg" id="setLang">
+          <button data-v="zh">中文</button><button data-v="en">EN</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <label data-i18n="speed">速度</label>
+        <input type="range" id="setSpeed" min="0.5" max="5" step="0.5">
+        <b id="setSpeedVal">1×</b>
+      </div>
+      <div class="set-row">
+        <label data-i18n="refresh">刷新率</label>
+        <div class="seg" id="setFps">
+          <button data-v="30">30</button><button data-v="60">60</button><button data-v="144">144</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <label data-i18n="setDebug">调试模式</label>
+        <div class="seg" id="setDebug">
+          <button data-v="0" data-i18n="off">关</button><button data-v="1" data-i18n="on">开</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <label data-i18n="newsPopup">重大新闻弹窗</label>
+        <div class="seg" id="setPopup">
+          <button data-v="1" data-i18n="on">开</button><button data-v="0" data-i18n="off">关</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <label data-i18n="musicVol">背景音乐</label>
+        <input type="range" id="setMusic" min="0" max="100" step="5">
+        <b id="setMusicVal">40</b>
+      </div>
+      <div class="set-row">
+        <label data-i18n="sfxVol">音效</label>
+        <input type="range" id="setSfx" min="0" max="100" step="5">
+        <b id="setSfxVal">60</b>
+      </div>
+
+      <p class="set-note" data-i18n="generalNote">这一组立即生效。</p>
+
+      <div class="set-sep" data-i18n="marketSettings">游戏规则设置</div>
+      <p class="set-note" data-i18n="marketNote">这一组在新开一局时生效。</p>
+      <div class="set-row">
+        <label data-i18n="startCash">初始资金</label>
+        <input type="range" id="setCash" min="0" max="1000" step="1" value="0">
+        <b id="setCashVal">500 万</b>
+      </div>
+      <div class="set-row">
+        <label data-i18n="npcCount">NPC 数量</label>
+        <input type="range" id="setNpc" min="1000" max="100000" step="1000" value="10000">
+        <b id="setNpcVal">10000</b>
+      </div>
+      <p class="set-note" id="setNpcHint" data-i18n="npcHint">已按本机性能给出推荐值。</p>
+      <div class="set-row">
+        <label data-i18n="maxFunds">基金上限</label>
+        <input type="range" id="setFunds" min="0" max="100" step="1" value="10">
+        <b id="setFundsVal">10</b>
+      </div>
+      <div class="set-row">
+        <label data-i18n="marketMood">市场风格</label>
+        <div class="seg" id="setMood">
+          <button data-v="bull" data-i18n="moodBull">牛市</button>
+          <button data-v="neutral" data-i18n="moodNeutral">中性</button>
+          <button data-v="bear" data-i18n="moodBear">熊市</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <label data-i18n="allowShort">允许做空</label>
+        <div class="seg" id="setShort">
+          <button data-v="1" data-i18n="on">开</button><button data-v="0" data-i18n="off">关</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <label data-i18n="marginLevel">融资额度</label>
+        <div class="seg" id="setMargin">
+          <button data-v="0" data-i18n="marginNone">无</button>
+          <button data-v="1" data-i18n="marginStd">标准</button>
+          <button data-v="2" data-i18n="marginHigh">两倍</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <label data-i18n="feeLevel">交易成本</label>
+        <div class="seg" id="setFee">
+          <button data-v="0.5" data-i18n="feeLow">低</button>
+          <button data-v="1" data-i18n="feeStd">标准</button>
+          <button data-v="2" data-i18n="feeHigh">高</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <label data-i18n="divBase">分红文化</label>
+        <div class="seg" id="setDiv">
+          <button data-v="0.35" data-i18n="divLow">低</button>
+          <button data-v="0.6" data-i18n="divStd">标准</button>
+          <button data-v="0.8" data-i18n="divHigh">高</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <label data-i18n="aggr">NPC 激进度</label>
+        <input type="range" id="setAggr" min="0.5" max="2" step="0.1">
+        <b id="setAggrVal">1.0</b>
+      </div>
+      <div class="set-row">
+        <label data-i18n="eventRate">突发事件频率</label>
+        <input type="range" id="setEvent" min="0.2" max="3" step="0.1">
+        <b id="setEventVal">1.0</b>
+      </div>
+      <div class="set-row">
+        <label data-i18n="monthlyIpo">每月新股上市</label>
+        <div class="seg" id="setIpo">
+          <button data-v="1" data-i18n="on">开</button><button data-v="0" data-i18n="off">关</button>
+        </div>
+      </div>
+      <div id="ipoDetail" class="ipo-detail">
+        <div class="set-row">
+          <label data-i18n="ipoProb">每月出现概率</label>
+          <input type="range" id="setIpoProb" min="5" max="100" step="5" value="30">
+          <b id="setIpoProbVal">30%</b>
+        </div>
+        <div class="set-row">
+          <label data-i18n="ipoCount">每月出现数量</label>
+          <input type="range" id="setIpoCount" min="1" max="5" step="1" value="1">
+          <b id="setIpoCountVal">1</b>
+        </div>
+        <div class="set-row">
+          <label data-i18n="ipoScale">上市规模</label>
+          <div class="seg" id="setIpoScale">
+            <button data-v="low" data-i18n="scaleLow">低</button>
+            <button data-v="mid" data-i18n="scaleMid">中</button>
+            <button data-v="high" data-i18n="scaleHigh">高</button>
+          </div>
+        </div>
+        <p class="set-note" id="ipoScaleNote"></p>
+      </div>
+      <div class="set-row">
+        <label data-i18n="allowDelist">公司可以退市</label>
+        <div class="seg" id="setDelist">
+          <button data-v="1" data-i18n="on">开</button><button data-v="0" data-i18n="off">关</button>
+        </div>
+      </div>
+      <div class="set-foot">
+        <button class="btn" id="btnBackMenu" data-i18n="mainMenu">返回主菜单</button>
+        <button class="btn btn-primary" data-close="settingsPanel" data-i18n="done">完成</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="panel hidden" id="savePanel">
+  <div class="panel-card">
+    <div class="panel-head">
+      <h2 data-i18n="saveBtn">存档</h2>
+      <button class="modal-close" data-close="savePanel">×</button>
+    </div>
+    <div class="panel-body">
+      <div class="slots" id="gameSlots"></div>
+      <p class="set-note" data-i18n="saveNote">存档已压缩保存在浏览器本地（约 1MB/档）；未成交的挂单不会保存。</p>
+      <div class="save-io">
+        <button class="btn btn-ghost btn-mini" id="btnExportSave" data-i18n="exportSave">导出存档文件</button>
+        <button class="btn btn-ghost btn-mini" id="btnImportSave" data-i18n="importSave">导入存档文件</button>
+        <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 基金 -->
+<div class="panel hidden" id="fundPanel">
+  <div class="panel-card wide">
+    <div class="panel-head">
+      <h2 data-i18n="fundBtn">基金</h2>
+      <button class="modal-close" data-close="fundPanel">×</button>
+    </div>
+    <div class="panel-body" id="fundBody"></div>
+  </div>
+</div>
+
+<!-- 控股清单 -->
+<div class="panel hidden" id="glossaryPanel">
+  <div class="panel-card wide gloss-card">
+    <div class="panel-head">
+      <h2 data-i18n="glossaryTitle">名词手册</h2>
+      <button class="modal-close" data-close="glossaryPanel">×</button>
+    </div>
+    <div class="gloss-search">
+      <input id="glossQ" type="text" data-i18n-ph="glossPh" placeholder="搜索名词，例如：市盈率">
+      <span class="gloss-count" id="glossCount"></span>
+    </div>
+    <div class="gloss-body" id="glossBody"></div>
+  </div>
+</div>
+<div class="panel hidden" id="ctrlPanel">
+  <div class="panel-card">
+    <div class="panel-head">
+      <h2 data-i18n="ctrlTitle">控股的公司</h2>
+      <button class="modal-close" data-close="ctrlPanel">×</button>
+    </div>
+    <div class="panel-body" id="ctrlBody"></div>
+  </div>
+</div>
+
+<!-- 公司 -->
+<div class="panel hidden" id="coPanel">
+  <div class="panel-card wide">
+    <div class="panel-head">
+      <h2 data-i18n="coBtn">我的公司</h2>
+      <button class="modal-close" data-close="coPanel">×</button>
+    </div>
+    <div class="panel-body" id="coBody"></div>
+  </div>
+</div>
+
+<!-- 人才市场弹窗 -->
+<div class="panel hidden" id="hireModal">
+  <div class="panel-card">
+    <div class="panel-head">
+      <h2 data-i18n="hireTitle">人才市场</h2>
+      <button class="modal-close" data-close="hireModal">×</button>
+    </div>
+    <div class="panel-body" id="hireBody"></div>
+  </div>
+</div>
+
+<!-- 裁员名单弹窗（HR 提供） -->
+<div class="panel hidden" id="layoffModal">
+  <div class="panel-card">
+    <div class="panel-head">
+      <h2 data-i18n="layoffTitle">裁员名单</h2>
+      <button class="modal-close" data-close="layoffModal">×</button>
+    </div>
+    <div class="panel-body" id="layoffBody"></div>
+  </div>
+</div>
+
+<script src="js/sim.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/audio.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/tables.js"></script>
+  <script src="js/panels.js"></script>
+<script src="js/app.js"></script>
+  <script src="js/debug.js"></script>
+  <script src="js/etf.js"></script>
+  <script src="js/forum.js"></script>
+<div class="panel hidden" id="evPanel">
+      <div class="panel-card">
+        <div class="panel-head"><span data-i18n="eventsTitle">重要事件</span>
+          <button class="panel-x" data-close>×</button></div>
+        <div class="panel-body" id="evBody"></div>
+      </div>
+    </div>
+  <div id="dbgPanel" class="hidden">
+  <div class="dbg-hd"><b>DEBUG</b><span id="dbgTick"></span><button id="dbgClose">×</button></div>
+  <div class="dbg-body" id="dbgBody"></div>
+</div>
+  <script src="js/devconsole.js"></script>
+  <script src="js/dbgpanel.js"></script>
+</body>
+</html>
+

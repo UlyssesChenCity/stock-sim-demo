@@ -1,0 +1,44 @@
+{
+  "name": "guhai",
+  "version": "1.0.0",
+  "description": "股海 · 模拟炒股",
+  "main": "main.js",
+  "author": "guhai",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.guhai.sim",
+    "productName": "GuHai",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "app/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "app/icons/icon.png"
+    },
+    "portable": {
+      "artifactName": "GuHai-${version}.exe"
+    },
+    "compression": "maximum",
+    "electronDist": "node_modules/electron/dist",
+    "electronVersion": "31.7.7"
+  }
+}
